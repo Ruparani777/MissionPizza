@@ -1,0 +1,378 @@
+openapi: 3.0.0
+info:
+  title: Pizza Ordering API
+  description: REST API for ordering pizzas - to be transformed into MCP server
+  version: 1.0.0
+  contact:
+    name: Pizza API Support
+    email: support@pizzaapi.com
+
+servers:
+  - url: http://localhost:8000
+    description: Local development server
+  - url: https://api.pizza.com
+    description: Production server
+
+paths:
+  /menu:
+    get:
+      operationId: list_menu
+      summary: Get pizza menu
+      description: Returns a list of available pizzas with sizes and prices
+      tags:
+        - Menu
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MenuItem'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /menu/{pizza_id}:
+    get:
+      operationId: get_menu_item
+      summary: Get specific pizza details
+      description: Returns details about a specific pizza
+      tags:
+        - Menu
+      parameters:
+        - name: pizza_id
+          in: path
+          required: true
+          schema:
+            type: string
+          description: ID of the pizza
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MenuItem'
+        '404':
+          description: Pizza not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /orders:
+    post:
+      operationId: place_order
+      summary: Place a pizza order
+      description: Creates a new pizza order
+      tags:
+        - Orders
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderRequest'
+      responses:
+        '201':
+          description: Order created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderResponse'
+        '400':
+          description: Invalid order request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+    get:
+      operationId: list_orders
+      summary: List all orders
+      description: Returns a list of all orders (for demo purposes)
+      tags:
+        - Orders
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/OrderResponse'
+
+  /orders/{order_id}:
+    get:
+      operationId: track_order
+      summary: Track order status
+      description: Get the current status and details of an order
+      tags:
+        - Orders
+      parameters:
+        - name: order_id
+          in: path
+          required: true
+          schema:
+            type: string
+          description: ID of the order to track
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderStatus'
+        '404':
+          description: Order not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+    put:
+      operationId: update_order
+      summary: Update an order
+      description: Modify an existing order (if not yet in preparation)
+      tags:
+        - Orders
+      parameters:
+        - name: order_id
+          in: path
+          required: true
+          schema:
+            type: string
+          description: ID of the order to update
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderUpdateRequest'
+      responses:
+        '200':
+          description: Order updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderResponse'
+        '400':
+          description: Cannot update order
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+    delete:
+      operationId: cancel_order
+      summary: Cancel an order
+      description: Cancel an order (if not yet in preparation)
+      tags:
+        - Orders
+      parameters:
+        - name: order_id
+          in: path
+          required: true
+          schema:
+            type: string
+          description: ID of the order to cancel
+      responses:
+        '200':
+          description: Order cancelled successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  order_id:
+                    type: string
+        '400':
+          description: Cannot cancel order
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+components:
+  schemas:
+    MenuItem:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Unique identifier for the pizza
+        name:
+          type: string
+          description: Name of the pizza
+        description:
+          type: string
+          description: Description of the pizza
+        sizes:
+          type: array
+          items:
+            type: string
+            enum: [small, medium, large, extra-large]
+        base_price:
+          type: number
+          format: float
+          description: Base price for medium size
+        toppings:
+          type: array
+          items:
+            type: string
+          description: Available toppings
+        vegetarian:
+          type: boolean
+        vegan:
+          type: boolean
+        gluten_free_available:
+          type: boolean
+      required:
+        - id
+        - name
+        - sizes
+        - base_price
+
+    OrderRequest:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              pizza_id:
+                type: string
+              size:
+                type: string
+                enum: [small, medium, large, extra-large]
+              quantity:
+                type: integer
+                minimum: 1
+              extra_toppings:
+                type: array
+                items:
+                  type: string
+              special_instructions:
+                type: string
+            required:
+              - pizza_id
+              - size
+              - quantity
+        customer_name:
+          type: string
+        delivery_address:
+          type: string
+        phone:
+          type: string
+        delivery_time:
+          type: string
+          format: date-time
+          description: Requested delivery time (optional)
+        notes:
+          type: string
+      required:
+        - items
+        - customer_name
+        - delivery_address
+        - phone
+
+    OrderResponse:
+      type: object
+      properties:
+        order_id:
+          type: string
+        status:
+          type: string
+          enum: [pending, preparing, out_for_delivery, delivered, cancelled]
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              pizza_name:
+                type: string
+              size:
+                type: string
+              quantity:
+                type: integer
+              price:
+                type: number
+        total_price:
+          type: number
+          format: float
+        estimated_prep_time:
+          type: integer
+          description: Estimated preparation time in minutes
+        estimated_delivery_time:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+      required:
+        - order_id
+        - status
+        - items
+        - total_price
+
+    OrderStatus:
+      type: object
+      properties:
+        order_id:
+          type: string
+        status:
+          type: string
+        current_location:
+          type: string
+          description: Current location of the order/delivery
+        estimated_arrival:
+          type: string
+          format: date-time
+        driver_name:
+          type: string
+        driver_phone:
+          type: string
+      required:
+        - order_id
+        - status
+
+    OrderUpdateRequest:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+        delivery_time:
+          type: string
+          format: date-time
+        notes:
+          type: string
+
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+        code:
+          type: integer
+      required:
+        - error
+        - message
+
+tags:
+  - name: Menu
+    description: Pizza menu operations
+  - name: Orders
+    description: Order management operations
